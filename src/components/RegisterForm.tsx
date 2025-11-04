@@ -27,13 +27,14 @@ const RegisterForm: React.FC = () => {
     errors: {},
   });
 
-  // Username 유효성 검사: 영문으로 시작, 영문+숫자+일부특수문자(-,_), 6~10글자
+  // Username 유효성 검사
   const validateUserId = (userId: string): string | null => {
-    if (userId.length < 6 || userId.length > 10) {
-      return "아이디는 6~10글자여야 합니다.";
-    }
+    if (!userId) return "아이디를 입력해주세요.";
     if (!/^[a-zA-Z]/.test(userId)) {
       return "아이디는 영문으로 시작해야 합니다.";
+    }
+    if (userId.length < 6 || userId.length > 10) {
+      return "아이디는 6~10글자여야 합니다.";
     }
     if (!/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(userId)) {
       return "아이디는 영문, 숫자, -, _ 만 사용 가능합니다.";
@@ -41,20 +42,31 @@ const RegisterForm: React.FC = () => {
     return null;
   };
 
-  // Password 유효성 검사: 8~12글자, SQL 인젝션 특수문자 차단
+  // Password 유효성 검사
   const validatePassword = (password: string): string | null => {
+    if (!password) return "비밀번호를 입력해주세요.";
     if (password.length < 8 || password.length > 12) {
       return "비밀번호는 8~12글자여야 합니다.";
     }
-    // SQL 인젝션 관련 특수문자 차단: ', ", ;, --, /*, */, =, <, >
     if (/['";=<>]|--|(\/\*)|\*\//.test(password)) {
       return "사용할 수 없는 특수문자가 포함되어 있습니다.";
     }
     return null;
   };
 
+  // Confirm Password
+  const validateConfirmPassword = (
+    password: string,
+    confirmPassword: string
+  ): string | null => {
+    if (!confirmPassword) return "비밀번호 확인을 입력해주세요.";
+    if (password !== confirmPassword) return "비밀번호가 일치하지 않습니다.";
+    return null;
+  };
+
   // Email 유효성 검사
   const validateEmail = (email: string): string | null => {
+    if (!email) return "이메일을 입력해주세요.";
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
       return "올바른 이메일 형식이 아닙니다.";
@@ -62,24 +74,34 @@ const RegisterForm: React.FC = () => {
     return null;
   };
 
-  // 입력값 변경 핸들러
+  // 입력 변경 시 실시간 검사 포함
   const handleInputChange = (field: keyof RegisterFormState, value: string) => {
+    let error: string | null = null;
+
+    if (field === "userId") error = validateUserId(value);
+    else if (field === "password") error = validatePassword(value);
+    else if (field === "confirmPassword")
+      error = validateConfirmPassword(state.password, value);
+    else if (field === "email") error = validateEmail(value);
+
     setState((prev) => ({
       ...prev,
       [field]: value,
-      errors: { ...prev.errors, [field]: undefined },
+      errors: { ...prev.errors, [field]: error || undefined },
     }));
   };
 
+  // 회원가입 요청
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // 유효성 검사
     const userIdError = validateUserId(state.userId);
     const passwordError = validatePassword(state.password);
+    const confirmPasswordError = validateConfirmPassword(
+      state.password,
+      state.confirmPassword
+    );
     const emailError = validateEmail(state.email);
-    const confirmPasswordError =
-      state.password !== state.confirmPassword ? "비밀번호가 일치하지 않습니다." : null;
 
     if (userIdError || passwordError || emailError || confirmPasswordError) {
       setState((prev) => ({
@@ -110,10 +132,11 @@ const RegisterForm: React.FC = () => {
       }));
     } catch (error) {
       const axiosError = error as any;
-      console.error(axiosError);
       setState((prev) => ({
         ...prev,
-        message: "회원가입 실패: " + (axiosError.response?.data?.message || "서버 오류"),
+        message:
+          "회원가입 실패: " +
+          (axiosError.response?.data?.message || "서버 오류"),
       }));
     }
   };
@@ -136,6 +159,7 @@ const RegisterForm: React.FC = () => {
         <h2 className="mb-3 text-lg font-semibold text-center text-gray-800">회원가입</h2>
 
         <form onSubmit={handleRegister} className="space-y-3">
+          {/* USERNAME */}
           <div>
             <label htmlFor="userId" className="block text-sm font-medium text-gray-700">
               Username
@@ -144,11 +168,11 @@ const RegisterForm: React.FC = () => {
               id="userId"
               type="text"
               value={state.userId}
-              onChange={(e) => handleInputChange("userId", e.target.value)}
-              required
               maxLength={10}
               minLength={6}
-              className={`block w-full px-3 py-1 mt-1 text-gray-700 bg-gray-50 border rounded-md focus:outline-none focus:ring-1 ${
+              onChange={(e) => handleInputChange("userId", e.target.value)}
+              required
+              className={`block w-full px-3 py-1 mt-1 border rounded-md focus:outline-none focus:ring-1 ${
                 state.errors.userId
                   ? "border-red-500 focus:ring-red-500"
                   : "border-gray-300 focus:ring-blue-500"
@@ -160,6 +184,7 @@ const RegisterForm: React.FC = () => {
             )}
           </div>
 
+          {/* PASSWORD */}
           <div>
             <label htmlFor="password" className="block text-sm font-medium text-gray-700">
               Password
@@ -167,12 +192,12 @@ const RegisterForm: React.FC = () => {
             <input
               id="password"
               type="password"
+              value={state.password}
               maxLength={12}
               minLength={8}
-              value={state.password}
               onChange={(e) => handleInputChange("password", e.target.value)}
               required
-              className={`block w-full px-3 py-1 mt-1 text-gray-700 bg-gray-50 border rounded-md focus:outline-none focus:ring-1 ${
+              className={`block w-full px-3 py-1 mt-1 border rounded-md focus:outline-none focus:ring-1 ${
                 state.errors.password
                   ? "border-red-500 focus:ring-red-500"
                   : "border-gray-300 focus:ring-blue-500"
@@ -184,6 +209,7 @@ const RegisterForm: React.FC = () => {
             )}
           </div>
 
+          {/* CONFIRM PASSWORD */}
           <div>
             <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700">
               Password 확인
@@ -191,11 +217,12 @@ const RegisterForm: React.FC = () => {
             <input
               id="confirmPassword"
               type="password"
-              minLength={8}
               value={state.confirmPassword}
+              maxLength={12}
+              minLength={8}
               onChange={(e) => handleInputChange("confirmPassword", e.target.value)}
               required
-              className={`block w-full px-3 py-1 mt-1 text-gray-700 bg-gray-50 border rounded-md focus:outline-none focus:ring-1 ${
+              className={`block w-full px-3 py-1 mt-1 border rounded-md focus:outline-none focus:ring-1 ${
                 state.errors.confirmPassword
                   ? "border-red-500 focus:ring-red-500"
                   : "border-gray-300 focus:ring-blue-500"
@@ -207,6 +234,7 @@ const RegisterForm: React.FC = () => {
             )}
           </div>
 
+          {/* NICKNAME */}
           <div>
             <label htmlFor="nickname" className="block text-sm font-medium text-gray-700">
               Nickname
@@ -217,11 +245,12 @@ const RegisterForm: React.FC = () => {
               value={state.nickname}
               onChange={(e) => handleInputChange("nickname", e.target.value)}
               required
-              className="block w-full px-3 py-1 mt-1 text-gray-700 border border-gray-300 rounded-md bg-gray-50 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="block w-full px-3 py-1 mt-1 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500"
               placeholder="닉네임을 입력하세요"
             />
           </div>
 
+          {/* EMAIL */}
           <div>
             <label htmlFor="email" className="block text-sm font-medium text-gray-700">
               E-mail
@@ -232,7 +261,7 @@ const RegisterForm: React.FC = () => {
               value={state.email}
               onChange={(e) => handleInputChange("email", e.target.value)}
               required
-              className={`block w-full px-3 py-1 mt-1 text-gray-700 bg-gray-50 border rounded-md focus:outline-none focus:ring-1 ${
+              className={`block w-full px-3 py-1 mt-1 border rounded-md focus:outline-none focus:ring-1 ${
                 state.errors.email
                   ? "border-red-500 focus:ring-red-500"
                   : "border-gray-300 focus:ring-blue-500"
@@ -244,6 +273,7 @@ const RegisterForm: React.FC = () => {
             )}
           </div>
 
+          {/* BUTTONS */}
           <div className="flex justify-between space-x-2">
             <button
               type="submit"
@@ -261,6 +291,7 @@ const RegisterForm: React.FC = () => {
           </div>
         </form>
 
+        {/* MESSAGE */}
         {state.message && (
           <div
             className={`mt-3 p-1 rounded-md text-sm text-center ${

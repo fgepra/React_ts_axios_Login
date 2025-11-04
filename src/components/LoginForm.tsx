@@ -34,12 +34,31 @@ const LoginForm: React.FC = () => {
       if (token) {
         localStorage.setItem("accessToken", token);
       }
-    } catch (error) {
-      const axiosError = error as any;
-      console.error(axiosError);
+    } catch (error: any) {
+      console.error("로그인 실패:", error);
+
+      let errorMessage = "로그인 실패: 서버 오류가 발생했습니다.";
+
+      if (error.response) {
+        const status = error.response.status;
+        const backendMessage = error.response.data?.message;
+
+        if (status === 400 || status === 401) {
+          if (backendMessage) {
+            errorMessage = `로그인 실패: ${backendMessage}`;
+          } else {
+            errorMessage = "로그인 실패: 아이디 또는 비밀번호를 확인해주세요.";
+          }
+        } else if (status === 404) {
+          errorMessage = "로그인 실패: 존재하지 않는 사용자입니다.";
+        } else if (status === 500) {
+          errorMessage = "서버 내부 오류가 발생했습니다.";
+        }
+      }
+
       setState((prev) => ({
         ...prev,
-        message: "회원가입 실패: " + (axiosError.response?.data?.message || "서버 오류"),
+        message: errorMessage,
       }));
     }
   };
@@ -77,6 +96,8 @@ const LoginForm: React.FC = () => {
               id="password"
               type="password"
               value={state.password}
+              maxLength={12}
+              minLength={8}
               onChange={(e) => setState((prev) => ({ ...prev, password: e.target.value }))}
               required
               className="block w-full px-3 py-1 mt-1 text-gray-700 border border-gray-300 rounded-md bg-gray-50 focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -104,7 +125,9 @@ const LoginForm: React.FC = () => {
         {state.message && (
           <div
             className={`mt-3 p-1 rounded-md text-sm text-center ${
-              state.message.includes("실패") ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'
+              state.message.includes("완료")
+                ? "bg-green-100 text-green-700"
+                : "bg-red-100 text-red-700"
             }`}
           >
             {state.message}
